@@ -170,7 +170,7 @@ tr.grp td{background:var(--soft);font-weight:700;font-size:12px;color:var(--mut)
 .rn .who{font-weight:700;font-size:14px;line-height:1.2}.rn .who small{display:block;color:var(--mut);font-weight:500}
 .bench{display:flex;flex-wrap:wrap;gap:6px}.bench .chip{min-height:36px;font-size:13px}
 .trow{display:grid;grid-template-columns:minmax(0,1fr) 74px 74px 70px 44px;gap:6px;align-items:center;margin-top:6px}
-.toast{position:fixed;bottom:18px;left:50%;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 18px;border-radius:12px;z-index:70;font-weight:700;max-width:90vw}
+.toast{position:fixed;top:calc(env(safe-area-inset-top) + 64px);left:50%;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 18px;border-radius:12px;z-index:70;font-weight:700;max-width:90vw}
 </style>
 <div id="modal" class="ov" hidden></div>
 <div id="toast" class="toast" hidden></div>
@@ -602,7 +602,7 @@ function lineupModal(g0,isNew,pre){const last=Object.values(S.games).filter(x=>!
     if(b.id==='lLoad'){read();const tm=teamByName(g.opp);const pl=tm.players||[];const bats=pl.filter(p=>!p.pit).length>=9?pl.filter(p=>!p.pit):pl;g.cur.opp=Array.from({length:9},(_,i)=>{const p=bats[i];return p?{n:p.n,h:p.h||'R',pos:p.pos||''}:{n:'',h:'R'}});const pp=pl.find(p=>p.pit);if(pp&&!g.cur.oppP){g.cur.oppP=pp.n;g.cur.oppPH=pp.t||'R'}draw();return}
     if(x.bn){read();const a=g.bench[x.bn],i=a.indexOf(x.id);if(i>=0)a.splice(i,1);else a.push(x.id);draw()}
     if(x.ball){read();g.bench[x.ball]=pls.map(p=>p.id);draw()}if(x.bnone){read();g.bench[x.bnone]=[];draw()}});
-  md.querySelector('#lOk').onclick=()=>{read();if(!g.opp){toast(g.red?'相手チーム名を入力してください':'相手校を入力してください');return}
+  md.querySelector('#lOk').onclick=()=>{read();if(!g.opp){toast(g.red?'相手チーム名を入力してください':'相手校を入力してください');const o=md.querySelector('#lOpp');o.style.borderColor='var(--red)';o.style.borderWidth='2px';o.scrollIntoView({block:'center'});o.focus();return}
     const ids=g.cur.us.map(x=>x.pid).filter(Boolean).concat(g.red?g.cur.opp.map(x=>x.pid).filter(Boolean):[]);if(new Set(ids).size!==ids.length){toast('同じ選手が2回入っています');return}
     if(!g.red&&g.opp){let tm=teamByName(g.opp);let ch=false;if(!tm){tm={id:uid(),name:g.opp,players:[],notes:{}};ch=true}else tm=clone(tm);tm.players=tm.players||[];
       g.cur.opp.forEach(x=>{if(x.n&&!tm.players.some(p=>p.n===x.n)){tm.players.push({n:x.n,h:x.h,pos:x.pos||''});ch=true}});
@@ -870,7 +870,7 @@ function matchPid(name){const n=nrm(name);if(!n)return'';const ps=plist();
 function reviewModal(j,pre){const g0=j.game||{};
   const info={date:pre.date||(/^\d{4}-\d\d-\d\d$/.test(g0.date||'')?g0.date:today()),opp:pre.opp||g0.opp||'',venue:g0.venue||'',kind:pre.kind||'練習試合',inns:9,top:true};
   const T=j.teams.slice(0,2).map(t=>({name:t.name||'',batting:t.batting,lineup:t.lineup||[],pitchers:(t.pitchers||[]).map(p=>typeof p==='string'?p:p.name).filter(Boolean),role:'',
-    rows:(t.pas||[]).map(p=>({inn:+p.inn||1,slot:Math.min(9,Math.max(1,+p.slot||1)),name:String(p.name||''),r:RCODES.includes(p.r)?p.r:'',d:DIR[p.d]?String(p.d):'',fs:String(p.fs||'').replace(/[^1-9]/g,'').slice(0,6),rbi:Math.max(0,Math.min(4,+p.rbi||0)),scored:!!p.scored,sb:Math.max(0,Math.min(3,+p.sb||0)),pitches:String(p.pitches||'').toUpperCase().replace(/[^BCSFXH]/g,''),pitcher:String(p.pitcher||''),conf:p.conf==null?1:+p.conf,memo:String(p.memo||'')}))}));
+    rows:(t.pas||t.at_bats||t.plate_appearances||t.atbats||[]).map(p=>({inn:+p.inn||1,slot:Math.min(9,Math.max(1,+p.slot||1)),name:String(p.name||'').replace(/[?？]+$/,''),r:RCODES.includes(p.r)?p.r:'',d:DIR[p.d]?String(p.d):'',fs:String(p.fs||'').replace(/[^1-9]/g,'').slice(0,6),rbi:Math.max(0,Math.min(4,+p.rbi||0)),scored:!!p.scored,sb:Math.max(0,Math.min(3,+p.sb||0)),pitches:String(p.pitches||'').toUpperCase().replace(/[^BCSFXH]/g,''),pitcher:String(p.pitcher||''),conf:p.conf==null?1:+p.conf,memo:String(p.memo||'')}))}));
   const score=t=>t.lineup.filter(x=>matchPid(x.name)).length+t.rows.filter(r=>matchPid(r.name)).length;
   if(T.length===1)T[0].role=pre.which==='opp'?'opp':pre.which==='us'?'us':(score(T[0])>0?'us':'opp');
   else{const a=score(T[0]),b=score(T[1]);T[0].role=a>=b?'us':'opp';T[1].role=T[0].role==='us'?'opp':'us'}
@@ -909,7 +909,7 @@ function reviewModal(j,pre){const g0=j.game||{};
   md.addEventListener('change',e=>{const t=e.target;if(t.id==='rvT'||t.id==='rvI'||t.dataset.role||(t.dataset.f&&/:(sc|inn)$/.test(t.dataset.f))){read();draw()}});
   md.querySelector('#rvOk').onclick=()=>{read();if(!info.opp){toast('相手校を入力してください');return}
     const use=T.filter(t=>t.role!=='skip');if(use.filter(t=>t.role==='us').length>1||use.filter(t=>t.role==='opp').length>1){toast('同じ側のチームが2つあります');return}
-    const bad=use.flatMap(t=>t.rows).filter(r=>!r.r).length;if(bad){toast(`結果が空の打席が${bad}つあります`);return}
+    if(!use.flatMap(t=>t.rows).length){toast('打席が1つも読み取れていません。写真を撮り直してください');return}const bad=use.flatMap(t=>t.rows).filter(r=>!r.r).length;if(bad){toast(`結果が空の打席が${bad}つあります`);return}
     const g=buildImported(info,use);S.games[g.id]=g;touch(g);
     if(g.opp){let tm=teamByName(g.opp);tm=tm?clone(tm):{id:uid(),name:g.opp,players:[],notes:{}};let ch=!S.teams[tm.id];
       for(const t of use)if(t.role==='opp')for(const r of t.rows)if(r.name&&!tm.players.some(p=>p.n===r.name)){tm.players.push({n:r.name,h:'R'});ch=true}
@@ -920,7 +920,7 @@ function buildImported(info,teams){const ps=plist();
     cur:{us:Array.from({length:9},()=>({pid:'',pos:''})),opp:Array.from({length:9},()=>({n:'',h:'R'})),usP:'',oppP:'',oppPH:'R',outs:{us:[],opp:[]},pa:{p:[]}}};
   const tU=teams.find(t=>t.role==='us'),tO=teams.find(t=>t.role==='opp');
   if(tU){(tU.lineup||[]).forEach(x=>{const s=(+x.slot||0)-1;if(s>=0&&s<9)g.cur.us[s]={pid:matchPid(x.name),pos:x.pos||''}});for(const r of tU.rows){const s=r.slot-1;if(!g.cur.us[s].pid&&r.pid)g.cur.us[s].pid=r.pid}}
-  if(tO){(tO.lineup||[]).forEach(x=>{const s=(+x.slot||0)-1;if(s>=0&&s<9)g.cur.opp[s]={n:x.name||'',h:'R',pos:x.pos||''}});for(const r of tO.rows){const s=r.slot-1;if(!g.cur.opp[s].n)g.cur.opp[s].n=r.name}}
+  if(tO){(tO.lineup||[]).forEach(x=>{const s=(+x.slot||0)-1;if(s>=0&&s<9)g.cur.opp[s]={n:String(x.name||'').replace(/[?？]+$/,''),h:'R',pos:x.pos||''}});for(const r of tO.rows){const s=r.slot-1;if(!g.cur.opp[s].n)g.cur.opp[s].n=r.name}}
   const usPs=tO?tO.rows.map(r=>r.pit).filter(Boolean):[];g.cur.usP=usPs[usPs.length-1]||'';const opPs=tU?tU.rows.map(r=>r.pit).filter(Boolean):[];g.cur.oppP=opPs[opPs.length-1]||'';
   const maxInn=Math.max(1,...teams.flatMap(t=>t.rows.map(r=>r.inn)));
   for(let inn=1;inn<=maxInn;inn++)for(let h=0;h<2;h++){const side=offOf(g,h);const t=side==='us'?tU:tO;const rows=t?t.rows.filter(r=>r.inn===inn):[];
