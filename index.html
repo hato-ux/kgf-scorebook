@@ -537,7 +537,7 @@ function benchOf(g,side){const b=(g.bench&&g.bench[side])||[];return b.length?b:
 function subModal(){const g=cg();const st=replay(g);const off=offOf(g,st.h);let side=off,mode='PH';
   const md=modal('選手交代','<div id="sm"></div>',`<span class="sp"></span><button class="btn" data-close>キャンセル</button><button class="btn pri" id="smOk">交代する</button>`);
   const outs=s=>((g.cur.outs||{})[s]||[]);
-  const avail=s=>{const inL=g.cur[s].map(x=>x.pid),P=s==='us'?g.cur.usP:g.cur.oppP;return benchOf(g,s).filter(id=>S.players[id]&&!inL.includes(id)&&id!==P&&!outs(s).includes(id))};
+  const avail=s=>{const inL=(g.red?g.cur.us.concat(g.cur.opp):g.cur[s]).map(x=>x.pid),Ps=g.red?[g.cur.usP,g.cur.oppP]:[s==='us'?g.cur.usP:g.cur.oppP];return benchOf(g,s).filter(id=>S.players[id]&&!inL.includes(id)&&!Ps.includes(id)&&!outs('us').includes(id)&&!outs('opp').includes(id))};
   const popt=(ids,sel)=>`<option value="">— 選択 —</option>`+ids.map(id=>`<option value="${esc(id)}" ${id===sel?'selected':''}>${esc(pn(id))}</option>`).join('');
   const draw=()=>{const ros=isRos(g,side),L=g.cur[side],cur=(st.n[side]||0)%9;const bs=st.bases;
     const slotSel=(def)=>`<select id="sSlot" style="width:100%">${L.map((x,i)=>`<option value="${i}" ${i===def?'selected':''}>${i+1}番 ${esc(x.pos||'')} ${esc(ros?pn(x.pid):(x.n||(i+1)+'番打者'))}</option>`).join('')}</select>`;
@@ -575,7 +575,8 @@ function lineupModal(g0,isNew,pre){const last=Object.values(S.games).filter(x=>!
     cur:{us:last?clone(last.cur.us):Array.from({length:9},(_,i)=>({pid:(pls[i]||{}).id||'',pos:(pls[i]||{}).pos||''})),opp:Array.from({length:9},()=>({n:'',h:'R'})),usP:last?last.cur.usP:'',oppP:'',oppPH:'R',outs:{us:[],opp:[]},pa:{p:[]}}},pre||{}):clone(g0);
   g.bench=g.bench||{us:[],opp:[]};g.inns=g.inns||9;g.tb=g.tb||'';
   if(isNew&&g.red){g.cur.opp=Array.from({length:9},()=>({pid:'',pos:''}));if(!g.opp)g.opp='白組';g.usName='紅組'}
-  const popt=sel=>`<option value="">— 選択 —</option>`+pls.map(p=>`<option value="${esc(p.id)}" ${p.id===sel?'selected':''}>${p.grade?esc(p.grade)+'年 ':''}${esc(p.num?p.num+' ':'')}${esc(p.name)}${p.pos==='投'?'（投）':''}</option>`).join('');
+  const sideOf=id=>!g.red?'':g.cur.us.some(x=>x.pid===id)||g.cur.usP===id?'us':g.cur.opp.some(x=>x.pid===id)||g.cur.oppP===id?'opp':'';
+  const popt=sel=>`<option value="">— 選択 —</option>`+pls.map(p=>{const sd=p.id!==sel&&sideOf(p.id);return`<option value="${esc(p.id)}" ${p.id===sel?'selected':''}>${p.grade?esc(p.grade)+'年 ':''}${esc(p.num?p.num+' ':'')}${esc(p.name)}${p.pos==='投'?'（投）':''}${sd?'【'+esc(tname(g,sd))+'】':''}</option>`}).join('');
   const posSel=(attr,v)=>`<select ${attr}><option value="">守備</option>${POS.map(p=>`<option ${v===p?'selected':''}>${p}</option>`).join('')}</select>`;
   const teamsDL=`<datalist id="tdl">${Object.values(S.teams).map(t=>`<option value="${esc(t.name)}">`).join('')}</datalist>`;
   const md=modal(isNew?'新しい試合':'試合情報','<div id="lm"></div>',`<span class="sp"></span><button class="btn" data-close>キャンセル</button><button class="btn pri" id="lOk">${isNew?'試合開始':'保存'}</button>`);
@@ -597,13 +598,18 @@ function lineupModal(g0,isNew,pre){const last=Object.values(S.games).filter(x=>!
      <details style="margin-top:14px" ${isNew?'':'open'}><summary style="font-weight:700;cursor:pointer;min-height:44px;display:flex;align-items:center">ベンチ入り選手</summary>${benchSel('us')}${g.red?benchSel('opp'):''}</details>`};
   draw();
   md.addEventListener('change',ev=>{const id=ev.target.id;if(id==='lKind'){read();const red=g.kind==='紅白戦';if(red!==g.red){g.red=red;if(red){g.cur.opp=Array.from({length:9},()=>({pid:'',pos:''}));g.cur.oppP='';if(!g.opp)g.opp='白組';if(g.usName===S.cfg.team)g.usName='紅組'}else{g.cur.opp=Array.from({length:9},()=>({n:'',h:'R'}));g.cur.oppP='';if(g.usName==='紅組')g.usName=S.cfg.team;if(g.opp==='白組')g.opp=''}}draw()}
-    else if(id==='lOpp'){read();draw()}else if(id==='lOppP'){const tm=teamByName(g.opp);const p=tm&&(tm.players||[]).find(x=>x.n===ev.target.value);if(p&&p.t)md.querySelector('#lOppPH').value=p.t}});
+    else if(id==='lOpp'){read();draw()}
+    else if(g.red&&(ev.target.dataset.us!=null||ev.target.dataset.op!=null||id==='lUsP'||id==='lOppPid')){const v=ev.target.value;if(!v)return;const mine=ev.target.dataset.us!=null||id==='lUsP'?'us':'opp';read();const oth=other(mine);let moved=false;
+      g.cur[oth].forEach(x=>{if(x.pid===v){x.pid='';moved=true}});if((oth==='us'?g.cur.usP:g.cur.oppP)===v){if(oth==='us')g.cur.usP='';else g.cur.oppP='';moved=true}
+      if(moved){toast(pn(v)+' を'+tname(g,oth)+'から外しました');draw()}}else if(id==='lOppP'){const tm=teamByName(g.opp);const p=tm&&(tm.players||[]).find(x=>x.n===ev.target.value);if(p&&p.t)md.querySelector('#lOppPH').value=p.t}});
   $('#lm').addEventListener('click',ev=>{const b=ev.target.closest('button');if(!b)return;const x=b.dataset;
     if(b.id==='lLoad'){read();const tm=teamByName(g.opp);const pl=tm.players||[];const bats=pl.filter(p=>!p.pit).length>=9?pl.filter(p=>!p.pit):pl;g.cur.opp=Array.from({length:9},(_,i)=>{const p=bats[i];return p?{n:p.n,h:p.h||'R',pos:p.pos||''}:{n:'',h:'R'}});const pp=pl.find(p=>p.pit);if(pp&&!g.cur.oppP){g.cur.oppP=pp.n;g.cur.oppPH=pp.t||'R'}draw();return}
     if(x.bn){read();const a=g.bench[x.bn],i=a.indexOf(x.id);if(i>=0)a.splice(i,1);else a.push(x.id);draw()}
     if(x.ball){read();g.bench[x.ball]=pls.map(p=>p.id);draw()}if(x.bnone){read();g.bench[x.bnone]=[];draw()}});
   md.querySelector('#lOk').onclick=()=>{read();if(!g.opp){toast(g.red?'相手チーム名を入力してください':'相手校を入力してください');const o=md.querySelector('#lOpp');o.style.borderColor='var(--red)';o.style.borderWidth='2px';o.scrollIntoView({block:'center'});o.focus();return}
-    const ids=g.cur.us.map(x=>x.pid).filter(Boolean).concat(g.red?g.cur.opp.map(x=>x.pid).filter(Boolean):[]);if(new Set(ids).size!==ids.length){toast('同じ選手が2回入っています');return}
+    const ids=g.cur.us.map(x=>x.pid).filter(Boolean).concat(g.red?g.cur.opp.map(x=>x.pid).filter(Boolean):[]);const dup=ids.filter((x,i)=>ids.indexOf(x)!==i);if(dup.length){toast('同じ選手が2回入っています：'+[...new Set(dup)].map(pn).join('・'));return}
+    if(g.red&&(g.cur.us.some(x=>x.pid&&x.pid===g.cur.oppP)||g.cur.opp.some(x=>x.pid&&x.pid===g.cur.usP))){toast('投手が相手チームの打順にも入っています');return}
+    if(g.red&&(!g.cur.usP||!g.cur.oppP)){toast('両チームの投手を選んでください');return}
     if(!g.red&&g.opp){let tm=teamByName(g.opp);let ch=false;if(!tm){tm={id:uid(),name:g.opp,players:[],notes:{}};ch=true}else tm=clone(tm);tm.players=tm.players||[];
       g.cur.opp.forEach(x=>{if(x.n&&!tm.players.some(p=>p.n===x.n)){tm.players.push({n:x.n,h:x.h,pos:x.pos||''});ch=true}});
       if(g.cur.oppP){const p=tm.players.find(p=>p.n===g.cur.oppP);if(!p){tm.players.push({n:g.cur.oppP,h:'R',t:g.cur.oppPH,pit:true});ch=true}else if(!p.pit||p.t!==g.cur.oppPH){p.pit=true;p.t=g.cur.oppPH;ch=true}}
